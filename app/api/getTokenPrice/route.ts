@@ -1,73 +1,60 @@
-import { Logger } from "@/utils/logger";
 import { NextRequest, NextResponse } from "next/server";
 
-interface TokenPrice {
-  price: {
-    [coin: string]: {
-      [fiat: string]: number;
-    }[];
-  };
-}
+export async function GET(req: NextRequest) {
+  const { searchParams } = req.nextUrl;
+  const coins = searchParams.get("coins");
+  const fiats = searchParams.get("fiats");
 
-/**
- * @description get the price of the token
- *
- * @param {coins, fiats}
- * @sets price of the token in dollars
- *
- * @returns {price: {coin: {fiat: number} }[] }
- */
-async function getTokenPrices({
-  coins,
-  fiats,
-}: {
-  coins: string;
-  fiats: string;
-}): Promise<TokenPrice> {
+  if (!coins || !fiats) {
+    return NextResponse.json(
+      { error: "coins and fiats are required" },
+      { status: 400 },
+    );
+  }
+
+  const apiKey = process.env.COINGECKO_API_KEY;
+  if (!apiKey) {
+    console.error("Missing COINGECKO_API_KEY");
+    return NextResponse.json(
+      { error: "Token price provider is not configured" },
+      { status: 500 },
+    );
+  }
+
+  const query = new URLSearchParams({ ids: coins, vs_currencies: fiats });
   try {
     const response = await fetch(
-      `https://pro-api.coingecko.com/api/v3/simple/price?ids=${coins}&vs_currencies=${fiats}`,
+      `https://pro-api.coingecko.com/api/v3/simple/price?${query}`,
       {
-        headers: {
-          "X-CG-Pro-API-Key": process.env.COINGECKO_API_KEY || "",
-        },
-      }
+        headers: { "X-CG-Pro-API-Key": apiKey },
+        next: { revalidate: 60 },
+      },
     );
-    if (response.status !== 200) {
-      throw new Error(
-        `Failed to fetch token price ${response.status} ${response.statusText}`
+
+    if (response.status === 429) {
+      return NextResponse.json(
+        { error: "Token price provider is rate limited" },
+        {
+          status: 429,
+          headers: { "Retry-After": response.headers.get("Retry-After") ?? "60" },
+        },
       );
     }
-    const data:TokenPrice = await response.json();
-    return data;
+    if (!response.ok) {
+      throw new Error(`CoinGecko returned HTTP ${response.status}`);
+    }
+
+    const price: unknown = await response.json();
+    if (!price || typeof price !== "object" || Array.isArray(price)) {
+      throw new Error("CoinGecko returned invalid price data");
+    }
+
+    return NextResponse.json({ price });
   } catch (error) {
-    Logger.error(`Error fetching token price: ${error}`)
-    throw error;
-  }
-}
-
-export async function GET(req: NextRequest) {
-  try {
-
-    if(!process.env.COINGECKO_API_KEY || process.env.COINGECKO_API_KEY === "") {
-      throw new Error("Missing ENV variable: COINGECKO_API_KEY");
-    }
-    
-    const { searchParams } = new URL(req.url);
-    const coins = searchParams.get("coins");
-    const fiats = searchParams.get("fiats");
-
-    if (!coins || !fiats) {
-      throw new Error(`Invalid query params: coins=${coins}, fiats=${fiats}`);
-    }
-
-    const price = await getTokenPrices({ coins, fiats });
-    if (!price) {
-      throw new Error("Failed to fetch token price");
-    }
-    return NextResponse.json({ price }, { status: 200 });
-  } catch (error: any) {
-    console.error(`Error in GET handler: ${error}`);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("Error fetching token price", error);
+    return NextResponse.json(
+      { error: "Token price provider is unavailable" },
+      { status: 502 },
+    );
   }
 }
