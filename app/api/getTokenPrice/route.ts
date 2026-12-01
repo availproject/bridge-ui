@@ -1,5 +1,45 @@
 import { NextRequest, NextResponse } from "next/server";
 
+const availPriceId = "coingecko:avail";
+
+async function fetchAvailUsdPrice() {
+  const response = await fetch(
+    `https://coins.llama.fi/prices/current/${availPriceId}`,
+    { cache: "no-store", signal: AbortSignal.timeout(5000) },
+  );
+  if (!response.ok) {
+    throw new Error(`DefiLlama returned HTTP ${response.status}`);
+  }
+
+  const data: {
+    coins?: Record<
+      string,
+      { price?: unknown; timestamp?: unknown; confidence?: unknown }
+    >;
+  } = await response.json();
+  const quote = data?.coins?.[availPriceId];
+  if (
+    !quote ||
+    typeof quote.price !== "number" ||
+    !Number.isFinite(quote.price) ||
+    quote.price <= 0 ||
+    typeof quote.timestamp !== "number" ||
+    !Number.isFinite(quote.timestamp) ||
+    typeof quote.confidence !== "number" ||
+    quote.confidence < 0.9 ||
+    quote.confidence > 1
+  ) {
+    throw new Error("DefiLlama returned invalid AVAIL/USD price data");
+  }
+
+  const ageSeconds = Date.now() / 1000 - quote.timestamp;
+  if (ageSeconds < 0 || ageSeconds > 15 * 60) {
+    throw new Error("DefiLlama returned a stale or future AVAIL/USD price");
+  }
+
+  return quote.price;
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
   const coins = searchParams.get("coins");
@@ -10,6 +50,23 @@ export async function GET(req: NextRequest) {
       { error: "coins and fiats are required" },
       { status: 400 },
     );
+  }
+
+  if (coins === "avail" && fiats === "usd") {
+    try {
+      const usd = await fetchAvailUsdPrice();
+      return NextResponse.json(
+        { price: { avail: { usd } } },
+        {
+          headers: {
+            "X-Price-Source": "defillama",
+            "Cache-Control": "public, max-age=0, s-maxage=60",
+          },
+        },
+      );
+    } catch (error) {
+      console.warn("DefiLlama AVAIL/USD price unavailable", error);
+    }
   }
 
   const apiKey = process.env.COINGECKO_API_KEY;
@@ -49,7 +106,10 @@ export async function GET(req: NextRequest) {
       throw new Error("CoinGecko returned invalid price data");
     }
 
-    return NextResponse.json({ price });
+    return NextResponse.json(
+      { price },
+      { headers: { "X-Price-Source": "coingecko" } },
+    );
   } catch (error) {
     console.error("Error fetching token price", error);
     return NextResponse.json(
