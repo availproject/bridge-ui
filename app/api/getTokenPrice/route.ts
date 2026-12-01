@@ -5,7 +5,7 @@ const availPriceId = "coingecko:avail";
 async function fetchAvailUsdPrice() {
   const response = await fetch(
     `https://coins.llama.fi/prices/current/${availPriceId}`,
-    { next: { revalidate: 60 }, signal: AbortSignal.timeout(5000) },
+    { cache: "no-store", signal: AbortSignal.timeout(5000) },
   );
   if (!response.ok) {
     throw new Error(`DefiLlama returned HTTP ${response.status}`);
@@ -57,7 +57,12 @@ export async function GET(req: NextRequest) {
       const usd = await fetchAvailUsdPrice();
       return NextResponse.json(
         { price: { avail: { usd } } },
-        { headers: { "X-Price-Source": "defillama" } },
+        {
+          headers: {
+            "X-Price-Source": "defillama",
+            "Cache-Control": "public, max-age=0, s-maxage=60",
+          },
+        },
       );
     } catch (error) {
       console.warn("DefiLlama AVAIL/USD price unavailable", error);
