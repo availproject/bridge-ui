@@ -66,12 +66,6 @@ dependencies:
   '@avail-project/metamask-avail-types':
     specifier: ^0.6.1
     version: 0.6.1
-  '@datadog/browser-logs':
-    specifier: ^6.25.1
-    version: 6.25.1(@datadog/browser-rum@6.25.1)
-  '@datadog/browser-rum':
-    specifier: ^6.25.1
-    version: 6.25.1(@datadog/browser-logs@6.25.1)
   '@metamask/providers':
     specifier: ^17.2.1
     version: 17.2.1(webextension-polyfill@0.12.0)
@@ -186,9 +180,6 @@ dependencies:
   framer-motion:
     specifier: ^12.0.3
     version: 12.0.3(react-dom@19.2.9)(react@19.2.9)
-  humanbehavior-js:
-    specifier: ^0.1.9
-    version: 0.1.9
   json-bigint:
     specifier: ^1.0.0
     version: 1.0.0
@@ -861,41 +852,6 @@ packages:
 
   /@cosmjs/utils@0.32.4:
     resolution: {integrity: sha512-D1Yc+Zy8oL/hkUkFUL/bwxvuDBzRGpc4cF7/SkdhxX4iHpSLgdOuTt1mhCh9+kl6NQREy9t7SYZ6xeW5gFe60w==}
-    dev: false
-
-  /@datadog/browser-core@6.25.1:
-    resolution: {integrity: sha512-Mir/4g/EjtknQaP4QIOFNWwd6rnjvmw5SJKaFNUAQ94d59RKsbAy8hu2sfMSOaQ5TmHjf/6Qmrd0LfRK1FTt+Q==}
-    dev: false
-
-  /@datadog/browser-logs@6.25.1(@datadog/browser-rum@6.25.1):
-    resolution: {integrity: sha512-mhwoYPFM60WVEEtJ6AgDsTdbhhaECqUCsBsmRrJX2IVjEGAiGoah4sF1mQ0w51chZbIwICV7jBNGap9vjam2zQ==}
-    peerDependencies:
-      '@datadog/browser-rum': 6.25.1
-    peerDependenciesMeta:
-      '@datadog/browser-rum':
-        optional: true
-    dependencies:
-      '@datadog/browser-core': 6.25.1
-      '@datadog/browser-rum': 6.25.1(@datadog/browser-logs@6.25.1)
-    dev: false
-
-  /@datadog/browser-rum-core@6.25.1:
-    resolution: {integrity: sha512-xt867A7cZTnO2DvSKUD7QrnMGfS8rXm777x//uq6PbliuPa2+/B23OhTot14riUWV2kXiJ+dzQC08Ibj9i0Xwg==}
-    dependencies:
-      '@datadog/browser-core': 6.25.1
-    dev: false
-
-  /@datadog/browser-rum@6.25.1(@datadog/browser-logs@6.25.1):
-    resolution: {integrity: sha512-8yx8++wSZZ0RkrTT2VzF9V639veGvnStnrZRsVS2kXWht4ZLQ7fxk3RXIGEUB9fHC4B0XIn9U3uod/Z+qCrSQw==}
-    peerDependencies:
-      '@datadog/browser-logs': 6.25.1
-    peerDependenciesMeta:
-      '@datadog/browser-logs':
-        optional: true
-    dependencies:
-      '@datadog/browser-core': 6.25.1
-      '@datadog/browser-logs': 6.25.1(@datadog/browser-rum@6.25.1)
-      '@datadog/browser-rum-core': 6.25.1
     dev: false
 
   /@ecies/ciphers@0.2.6(@noble/ciphers@1.3.0):
@@ -4412,10 +4368,6 @@ packages:
     dev: false
     optional: true
 
-  /@rrweb/types@2.0.0-alpha.18:
-    resolution: {integrity: sha512-iMH3amHthJZ9x3gGmBPmdfim7wLGygC2GciIkw2A6SO8giSn8PHYtRT8OKNH4V+k3SZ6RSnYHcTQxBA7pSWZ3Q==}
-    dev: false
-
   /@rtsao/scc@1.1.0:
     resolution: {integrity: sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==}
     dev: true
@@ -4972,10 +4924,6 @@ packages:
 
   /@types/cookie@0.6.0:
     resolution: {integrity: sha512-4Kh9a6B2bQciAhf7FSuMRRkUWecJgJu9nPnx3yzpsfXX/c50REIqpHY4C82bXP90qrLtXtkDxTZosYO3UpOwlA==}
-    dev: false
-
-  /@types/css-font-loading-module@0.0.7:
-    resolution: {integrity: sha512-nl09VhutdjINdWyXxHWN/w9zlNCfr60JUqJbd24YXUuCwgeL0TpFSdElCwb6cxfB6ybE19Gjj4g0jsgkXxKv1Q==}
     dev: false
 
   /@types/debug@4.1.12:
@@ -6312,10 +6260,6 @@ packages:
       tslib: 2.8.1
     dev: false
 
-  /@xstate/fsm@1.6.5:
-    resolution: {integrity: sha512-b5o1I6aLNeYlU/3CPlj/Z91ybk1gUsKT+5NAJI+2W4UjvS5KLG28K9v5UvNoFVjHV8PajVZ00RH3vnjyQO7ZAw==}
-    dev: false
-
   /JSONStream@1.3.5:
     resolution: {integrity: sha512-E+iruNOY8VV9s4JEbe1aNEm6MiszPRr/UfcHMz0TQh1BXSxHK+ASV1R6W4HpjBhSeS+54PIsAMCBmwD06LLsqQ==}
     hasBin: true
@@ -6645,11 +6589,6 @@ packages:
 
   /base-x@4.0.1:
     resolution: {integrity: sha512-uAZ8x6r6S3aUM9rbHGVOIsR15U/ZSc82b3ymnCPsT45Gk1DDvhDPdIgB5MrhirZWt+5K0EEPQH985kNqZgNPFw==}
-    dev: false
-
-  /base64-arraybuffer@1.0.2:
-    resolution: {integrity: sha512-I3yl4r9QB5ZRY3XuJVEPfc2XhZO6YweFPI+UovAzn+8/hb3oJ6lnysaFcjVpkCPfVWFUDvoZ8kmVDP7WyRtYtQ==}
-    engines: {node: '>= 0.6.0'}
     dev: false
 
   /base64-js@1.5.1:
@@ -8199,10 +8138,6 @@ packages:
       node-domexception: 1.0.0
       web-streams-polyfill: 3.3.3
 
-  /fflate@0.4.9:
-    resolution: {integrity: sha512-zdxgIEddhfsyCaWpJ2SdXEP8ZMrKJ6+5jl4OupODcywU0IhRk6gdXuVGcPICyfx2H97hVK7xmJtRLPjkxAX8Vw==}
-    dev: false
-
   /file-entry-cache@6.0.1:
     resolution: {integrity: sha512-7Gps/XWymbLk2QLYK4NzpMOrYjMhdIxXuIvy2QBsLE6ljuodKvdkWs/cpyJJ3CVIVpH0Oi1Hvg1ovbMzLdFBBg==}
     engines: {node: ^10.12.0 || >=12.0.0}
@@ -8692,25 +8627,6 @@ packages:
   /human-signals@5.0.0:
     resolution: {integrity: sha512-AXcZb6vzzrFAUE61HnN4mpLqd/cSIwNQjtNWR0euPm6y0iqx3G4gOXaIDdtdDwZmhwe82LA6+zinmW4UBWVePQ==}
     engines: {node: '>=16.17.0'}
-    dev: false
-
-  /humanbehavior-js@0.0.9:
-    resolution: {integrity: sha512-FMW2o/GiuIut81OGOsvQs8n161hPDhf9GztMXyTdEYOCjfGCqO3HRh8Feh645tX2GEn6dzfyrrVap4oRl33sGw==}
-    dependencies:
-      '@types/react': 19.2.18
-      react: 19.2.9
-      rrweb: 2.0.0-alpha.4
-      uuid: 11.1.0
-    dev: false
-
-  /humanbehavior-js@0.1.9:
-    resolution: {integrity: sha512-swurQl5CdTCIkQUhl4fGpHjAQz9Kzi0tQUxOmC1IDT3NDjy+pdkgdX2fwfsO0vwNBHaGmFnZurv9SAgBmqiLNA==}
-    dependencies:
-      '@types/react': 19.2.18
-      humanbehavior-js: 0.0.9
-      react: 19.2.9
-      rrweb: 2.0.0-alpha.4
-      uuid: 11.1.0
     dev: false
 
   /humanize-ms@1.2.1:
@@ -9476,10 +9392,6 @@ packages:
         optional: true
     dependencies:
       typescript: 5.6.3
-    dev: false
-
-  /mitt@3.0.1:
-    resolution: {integrity: sha512-vKivATfr97l2/QBCYAkXYDbrIWPM2IIKEl7YPhjCvKlG3kE2gm+uBo6nEXK3M5/Ffh/FLpKExzOQ3JJoJGFKBw==}
     dev: false
 
   /mlly@1.7.2:
@@ -10511,29 +10423,6 @@ packages:
       utf-8-validate: 5.0.10
     dev: false
 
-  /rrdom@0.1.7:
-    resolution: {integrity: sha512-ZLd8f14z9pUy2Hk9y636cNv5Y2BMnNEY99wxzW9tD2BLDfe1xFxtLjB4q/xCBYo6HRe0wofzKzjm4JojmpBfFw==}
-    dependencies:
-      rrweb-snapshot: 2.0.0-alpha.4
-    dev: false
-
-  /rrweb-snapshot@2.0.0-alpha.4:
-    resolution: {integrity: sha512-KQ2OtPpXO5jLYqg1OnXS/Hf+EzqnZyP5A+XPqBCjYpj3XIje/Od4gdUwjbFo3cVuWq5Cw5Y1d3/xwgIS7/XpQQ==}
-    dev: false
-
-  /rrweb@2.0.0-alpha.4:
-    resolution: {integrity: sha512-wEHUILbxDPcNwkM3m4qgPgXAiBJyqCbbOHyVoNEVBJzHszWEFYyTbrZqUdeb1EfmTRC2PsumCIkVcomJ/xcOzA==}
-    dependencies:
-      '@rrweb/types': 2.0.0-alpha.18
-      '@types/css-font-loading-module': 0.0.7
-      '@xstate/fsm': 1.6.5
-      base64-arraybuffer: 1.0.2
-      fflate: 0.4.9
-      mitt: 3.0.1
-      rrdom: 0.1.7
-      rrweb-snapshot: 2.0.0-alpha.4
-    dev: false
-
   /run-parallel@1.2.0:
     resolution: {integrity: sha512-5l4VyZR86LZ/lDxZTR6jqL8AFE2S0IFLMP26AbjsLVADxHdhB/c0GUsH+y39UfCi3dzz8OlQuPmnaJOMoDHQBA==}
     dependencies:
@@ -11489,11 +11378,6 @@ packages:
       is-generator-function: 1.0.10
       is-typed-array: 1.1.15
       which-typed-array: 1.1.19
-    dev: false
-
-  /uuid@11.1.0:
-    resolution: {integrity: sha512-0/A9rDy9P7cJ+8w1c9WD9V//9Wj15Ce2MPz8Ri6032usz+NfePxx5AcN3bN+r6ZL6jEo066/yNYB3tn4pQEx+A==}
-    hasBin: true
     dev: false
 
   /uuid@8.3.2:

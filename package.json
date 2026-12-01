@@ -10,8 +10,6 @@
   },
   "dependencies": {
     "@avail-project/metamask-avail-types": "^0.6.1",
-    "@datadog/browser-logs": "^6.25.1",
-    "@datadog/browser-rum": "^6.25.1",
     "@metamask/providers": "^17.2.1",
     "@polkadot/api": "^10.13.1",
     "@polkadot/extension-dapp": "^0.46.9",
@@ -50,7 +48,6 @@
     "ethers": "^5.7.2",
     "evm": "link:@wormhole-foundation/sdk/platforms/evm",
     "framer-motion": "^12.0.3",
-    "humanbehavior-js": "^0.1.9",
     "json-bigint": "^1.0.0",
     "lucide-react": "0.511.0",
     "neverthrow": "^8.1.1",
