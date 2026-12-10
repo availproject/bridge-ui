@@ -3,11 +3,16 @@ import { ProofHeads, useProofHeadsQuery } from "@/hooks/queries/useProofHeadsQue
 import { Chain } from "@/types/common";
 
 /*
- * Proof cadence, mirroring bridge-api's VECTOR_UPDATE_FREQUENCY and
- * HELIOS_UPDATE_FREQUENCY (both checked against live mainnet heads).
+ * These are estimates: proofs are posted by an operator, not on a fixed
+ * schedule. Avail -> ETH numbers come from the VectorX contract's
+ * HeaderRangeCommitmentStored history on mainnet (Dec 2026): ranges are
+ * usually 384 Avail blocks (sometimes 256 or an odd size), and each lands
+ * on Ethereum ~25 min (4-41 min) after Avail produces its last block.
  */
-/** Avail -> ETH: VectorX proves Avail in fixed 360-block windows. */
-const AVAIL_PROOF_WINDOW_BLOCKS = 360;
+/** Avail -> ETH: blocks covered by a typical VectorX range. */
+const AVAIL_PROOF_WINDOW_BLOCKS = 384;
+/** Avail -> ETH: typical delay from a range's last block to the proof on ETH. */
+const AVAIL_PROOF_POSTING_DELAY_MS = 25 * 60 * 1000;
 const AVAIL_BLOCK_MS = 20_000;
 /** ETH -> Avail: the Ethereum light client on Avail updates hourly... */
 const ETH_UPDATE_INTERVAL_MS = 60 * 60 * 1000;
@@ -50,7 +55,10 @@ export function computeProofEta(
 
     const windows = Math.ceil((txBlock - heads.availProvenBlock) / AVAIL_PROOF_WINDOW_BLOCKS);
     const provenUpTo = heads.availProvenBlock + windows * AVAIL_PROOF_WINDOW_BLOCKS;
-    at = heads.fetchedAt + (provenUpTo - heads.availCurrentBlock) * AVAIL_BLOCK_MS;
+    at =
+      heads.fetchedAt +
+      (provenUpTo - heads.availCurrentBlock) * AVAIL_BLOCK_MS +
+      AVAIL_PROOF_POSTING_DELAY_MS;
   } else {
     const finalizedAt = (sourceTimestamp || now) + ETH_FINALITY_MS;
     const updates = Math.max(
