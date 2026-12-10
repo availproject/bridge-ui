@@ -90,7 +90,7 @@ export function formatDuration(ms: number) {
   return rest ? `${hours}h ${rest}m` : `${hours}h`;
 }
 
-/** "in 1h 12m", "any minute now (running late)", ... */
+/** "in ~1h 12m", "any minute now", ... */
 export function describeProofEta(eta: ProofEta, now: number) {
   switch (eta.state) {
     case "loading":
@@ -100,6 +100,6 @@ export function describeProofEta(eta: ProofEta, now: number) {
     case "pending":
       return `in ~${formatDuration(eta.at - now)}`;
     case "overdue":
-      return "any minute now (proof is running late)";
+      return "any minute now";
   }
 }
