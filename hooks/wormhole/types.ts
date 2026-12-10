@@ -59,7 +59,7 @@ interface StandarizedProperties {
 interface Payload {
   encodedExecutionInfo: EncodedExecutionInfo;
   extraReceiverValue: string;
-  messageKeys: any[];
+  messageKeys: unknown[];
   parsedPayload: ParsedPayload;
   payload: string;
   payloadType: number;

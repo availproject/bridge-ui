@@ -1,129 +1,97 @@
 import { Chain } from "@/types/common";
+import { isChainPairAllowed } from "@/components/bridge/routes";
 import { create } from "zustand";
 
-const EMPTY_AMOUNT = "" as const;
+/** Which screen the bridge card is showing. */
+export type BridgeView = "bridge" | "review" | "progress" | "activity";
 
-interface DialogBase {
+interface ErrorState {
   isOpen: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-export interface SuccessDialog extends DialogBase {
-  details: {
-    chain: Chain;
-    hash: string;
-    isWormhole?: boolean;
-    isLiquidityBridge?: boolean;
-    id?: number;
-  } | null;
-  setDetails: (details: {
-    chain: Chain;
-    hash: string;
-    isWormhole?: boolean;
-    isLiquidityBridge?: boolean;
-    id?: number;
-  }) => void;
-  claimDialog: boolean;
-  setClaimDialog: (claimDialog: boolean) => void;
-}
-
-interface ErrorDialog extends DialogBase {
   error: Error | string | null;
-  setError: (error: Error | string | null) => void;
+  /** True when the failure happened while claiming, so funds are not at risk. */
+  isClaim: boolean;
 }
 
-interface WarningDialog extends DialogBase {
-  warning: Error | string | null;
-  setWarning: (warning: Error | string | null) => void;
-  onReject?: () => void;
-  onRetry?: () => void;
-  setCallbacks: (onReject: () => void, onRetry: () => void) => void;
-}
 interface CommonStore {
   fromChain: Chain;
-  setFromChain: (fromChain: Chain) => void;
   toChain: Chain;
-  setToChain: (toChain: Chain) => void;
+  /** Pick a chain for one side, swapping or correcting the other side so
+   * the pair is always a supported route. */
+  selectChain: (side: "from" | "to", chain: Chain) => void;
+  swapChains: () => void;
   fromAmount: string;
   setFromAmount: (fromAmount: string) => void;
-  toAddress: string | undefined;
-  setToAddress: (toAddress: string) => void;
-  successDialog: SuccessDialog;
-  errorDialog: ErrorDialog;
-  warningDialog: WarningDialog;
-  reviewDialog: DialogBase;
+  /** Recipient typed by the user. Unset = the connected destination wallet. */
+  customRecipient: string | undefined;
+  setCustomRecipient: (address: string | undefined) => void;
+
+  view: BridgeView;
+  setView: (view: BridgeView) => void;
+  /** Source tx hash of the transfer shown on the progress screen. */
+  progressHash: string | null;
+  showProgress: (hash: string) => void;
+
+  errorDialog: ErrorState;
+  showError: (error: unknown, options?: { isClaim?: boolean }) => void;
+  closeError: () => void;
+
   signatures: string;
   setSignatures: (text: string) => void;
-  allowLiquidityBridgeTxn: boolean;
-  setAllowLiquidityBridgeTxn: (allow: boolean) => void;
 }
 
 export const useCommonStore = create<CommonStore>((set) => ({
   fromChain: Chain.AVAIL,
-  setFromChain: (fromChain) => set({ fromChain }),
   toChain: Chain.ETH,
-  setToChain: (toChain) => set({ toChain }),
-  fromAmount: EMPTY_AMOUNT,
+  selectChain: (side, chain) =>
+    set(({ fromChain, toChain }) => {
+      let from = side === "from" ? chain : fromChain;
+      let to = side === "to" ? chain : toChain;
+      if (from === to) {
+        // Picking the other side's chain swaps the pair.
+        [from, to] = side === "from" ? [chain, fromChain] : [toChain, chain];
+      }
+      if (!isChainPairAllowed(from, to)) {
+        if (side === "from") to = from === Chain.ETH ? Chain.AVAIL : Chain.ETH;
+        else from = to === Chain.ETH ? Chain.AVAIL : Chain.ETH;
+      }
+      const toChanged = to !== toChain;
+      return {
+        fromChain: from,
+        toChain: to,
+        ...(toChanged && { customRecipient: undefined }),
+      };
+    }),
+  swapChains: () =>
+    set(({ fromChain, toChain }) => ({
+      fromChain: toChain,
+      toChain: fromChain,
+      customRecipient: undefined,
+    })),
+  fromAmount: "",
   setFromAmount: (fromAmount) => set({ fromAmount }),
-  toAddress: undefined,
-  setToAddress: (toAddress) => set({ toAddress }),
-  successDialog: {
-    isOpen: false,
-    onOpenChange: (open: boolean) =>
-      set((state) => ({
-        successDialog: { ...state.successDialog, isOpen: open },
-      })),
-    claimDialog: false,
-    setClaimDialog: (claimDialog: boolean) =>
-      set((state) => ({
-        successDialog: { ...state.successDialog, claimDialog },
-      })),
-    details: null,
-    setDetails: (details: { chain: Chain; hash: string }) =>
-      set((state) => ({
-        successDialog: { ...state.successDialog, details },
-      })),
-  },
-  errorDialog: {
-    isOpen: false,
-    onOpenChange: (open: boolean) =>
-      set((state) => ({
-        errorDialog: { ...state.errorDialog, isOpen: open },
-      })),
-    error: null,
-    setError: (error: Error | string | null) =>
-      set((state) => ({
-        errorDialog: { ...state.errorDialog, error },
-      })),
-  },
-  warningDialog: {
-    isOpen: false,
-    onOpenChange: (open: boolean) =>
-      set((state) => ({
-        warningDialog: { ...state.warningDialog, isOpen: open },
-      })),
-    warning: null,
-    setWarning: (warning: Error | string | null) =>
-      set((state) => ({
-        warningDialog: { ...state.warningDialog, warning },
-      })),
-    onReject: undefined,
-    onRetry: undefined,
-    setCallbacks: (onReject: () => void, onRetry: () => void) =>
-      set((state) => ({
-        warningDialog: { ...state.warningDialog, onReject, onRetry },
-      })),
-  },
-  reviewDialog: {
-    isOpen: false,
-    onOpenChange: (open: boolean) =>
-      set((state) => ({
-        reviewDialog: { ...state.reviewDialog, isOpen: open },
-      })),
-  },
+  customRecipient: undefined,
+  setCustomRecipient: (customRecipient) => set({ customRecipient }),
+
+  view: "bridge",
+  setView: (view) => set({ view }),
+  progressHash: null,
+  showProgress: (hash) => set({ progressHash: hash, view: "progress" }),
+
+  errorDialog: { isOpen: false, error: null, isClaim: false },
+  showError: (error, options) =>
+    set({
+      errorDialog: {
+        isOpen: true,
+        error:
+          error instanceof Error || typeof error === "string"
+            ? error
+            : String(error),
+        isClaim: options?.isClaim ?? false,
+      },
+    }),
+  closeError: () =>
+    set((state) => ({ errorDialog: { ...state.errorDialog, isOpen: false } })),
+
   signatures: "",
-  setSignatures: (text) => set({ signatures: text }),
-  allowLiquidityBridgeTxn: true,
-  setAllowLiquidityBridgeTxn: (allow) =>
-    set({ allowLiquidityBridgeTxn: allow }),
+  setSignatures: (signatures) => set({ signatures }),
 }));

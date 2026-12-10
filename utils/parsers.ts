@@ -1,5 +1,4 @@
 import BigNumber from "bignumber.js";
-import { Logger } from "./logger";
 import { decimal_points } from "./common";
 
 const genericErrorMessage = "Something went wrong!";
@@ -39,8 +38,8 @@ export const parseMinutes = (minutes: number) => {
   return `${hours > 0 ? `${hours} hour${hours > 1 ? "s" : ""} ` : ""}${remainderMinutes} minutes`;
 };
 
-export function parseError(error: any): string {
-  Logger.error(error);
+/** Maps a raw wallet/RPC error to a message a user can act on. */
+export function parseError(error: unknown): string {
   const errorMessageString: string =
     error instanceof Error
       ? error.message
@@ -50,8 +49,8 @@ export function parseError(error: any): string {
   if (!errorMessageString) {
     return genericErrorMessage;
   }
-  if (errorMessageString.match(/Cancelled/i)) {
-    return "You have rejected the transaction on your connected wallet.";
+  if (errorMessageString.match(/Cancelled|user rejected|rejected by user|user denied/i)) {
+    return "You rejected the request in your wallet.";
   }
   if (errorMessageString.match(/Connect a Eth account/i)) {
     return "Connect an Ethereum account to proceed.";
@@ -144,3 +143,9 @@ export function parseError(error: any): string {
 
   return genericErrorMessage;
 }
+
+/** 0x1234…abcd */
+export const shortAddress = (address: string, head = 6, tail = 4) =>
+  address.length <= head + tail + 1
+    ? address
+    : `${address.slice(0, head)}…${address.slice(-tail)}`;

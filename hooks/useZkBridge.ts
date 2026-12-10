@@ -27,7 +27,7 @@ import type {
   TxPayload,
 } from "@avail-project/metamask-avail-types";
 import { config } from "@/config/walletConfig";
-import { useApi } from "@/stores/api";
+import { getConnectedApi } from "@/stores/api";
 import { getTokenBalance } from "@/services/contract";
 import { useCommonStore } from "@/stores/common";
 
@@ -36,7 +36,6 @@ export default function useZkBridge() {
   const { writeContractAsync } = useWriteContract();
   const { selected } = useAvailAccount();
   const { address } = useAccount();
-  const { api, ensureConnection } = useApi();
   const { setSignatures } = useCommonStore()
   const invokeSnap = useInvokeSnap();
   const networks = appConfig.networks;
@@ -57,7 +56,7 @@ export default function useZkBridge() {
 
       return new BigNumber(allowance.toString());
     } catch (error) {
-      throw new Error("error fetching allowance");
+      throw new Error(`Couldn't fetch allowance: ${error}`);
     }
   }, [activeUserAddress, networks.ethereum.id]);
 
@@ -70,7 +69,7 @@ export default function useZkBridge() {
       chainId: networks.ethereum.id,
     });
 
-    txHash && Logger.info(`This is tx hash: ${txHash}`);
+    Logger.info(`APPROVE_TX ${txHash}`);
   }, []);
 
   const burnAvailOnEth = useCallback(
@@ -174,14 +173,14 @@ export default function useZkBridge() {
       await validateandSwitchChain(Chain.ETH);
       const currentAllowance = await getCurrentAllowanceOnEth();
       if (new BigNumber(atomicAmount).gt(currentAllowance)) {
-        setSignatures("- 1 of 2")
+        setSignatures("(1 of 2)")
         await approveOnEth(atomicAmount);
         showSuccessMessage({
           title: "Approval Executed",
           desc: "Your approval transaction has been successfully executed",
         });
       }
-      setSignatures("- 2 of 2")
+      setSignatures("(2 of 2)")
 
       const availBalance = await getERC20AvailBalance(Chain.ETH);
       if (new BigNumber(atomicAmount).gte(new BigNumber(availBalance))) {
@@ -198,7 +197,7 @@ export default function useZkBridge() {
       );
 
       return burnTxHash;
-    } catch (error: any) {
+    } catch (error) {
       Logger.error(
         `ETH_TO_AVAIL_INIT_FAILED: ${error}`,
         ["receiver_address", destinationAddress],
@@ -222,14 +221,12 @@ export default function useZkBridge() {
     destinationAddress: `${string}`;
   }) => {
     try {
-      setSignatures('- 1 of 1')
+      setSignatures("")
       if (selected === undefined || selected === null) {
         throw new Error("No account selected");
       }
 
-     if (!api || !api.isConnected || !api.isReady) await ensureConnection();
-    if (!api?.isReady)
-        throw new Error("Uh oh! Failed to connect to Avail Api");
+      const api = await getConnectedApi();
 
     const availBalance = await getTokenBalance(Chain.AVAIL, selected.address, api);
       if (!availBalance) {
@@ -250,10 +247,7 @@ export default function useZkBridge() {
           atomicAmount,
           destinationAddress,
         });
-        const result = await checkTransactionStatus(
-          api!,
-          send
-        );
+        const result = await checkTransactionStatus(api, send);
 
         if (result.isOk()) {
           const success = {
@@ -296,7 +290,7 @@ export default function useZkBridge() {
       }
 
       return send;
-    } catch (error: any) {
+    } catch (error) {
       Logger.error(
         `AVAIL_TO_ETH_INIT_FAILED: ${error}`,
         ["receiver_address", destinationAddress],

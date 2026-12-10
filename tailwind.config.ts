@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss"
+import animate from "tailwindcss-animate"
 
 const config = {
   darkMode: ["class"],
@@ -28,13 +29,22 @@ const config = {
           to: { height: "0" },
         },
       },
+      colors: {
+        // Minimal near-black palette; Avail blue is the only accent.
+        bridge: {
+          bg: "#060708",
+          card: "#0B0C0F",
+          panel: "#101216",
+          pill: "#181B21",
+          border: "#1E2229",
+          muted: "#7D838D",
+          accent: "#3FB5F8",
+          "accent-fg": "#031520",
+          success: "#4ADE80",
+        },
+      },
       fontFamily: {
-        thicccboisemibold:["Thicccboi-semibold","sans-serif"],
-        thicccboibold:["Thicccboi-bold","sans-serif"],
-        thicccboiregular:["Thicccboi-regular","sans-serif"],
-        ppmori:["PP Mori","sans-serif"],
-        ppmoribsemibold:["ppmori-semibold","sans-serif"],
-        
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -42,7 +52,7 @@ const config = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [animate],
 } satisfies Config
 
 export default config

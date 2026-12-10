@@ -1,81 +1,39 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAccount } from "wagmi";
 import { useAvailAccount } from "@/stores/availwallet";
-import { useTransactionsStore } from "@/stores/transactions";
 import { getAllTransactions } from "@/services/transactions";
-import { useCallback, useRef, useState, useEffect } from "react";
+import { useDebouncedValue } from "@/hooks/common/useDebouncedValue";
 
 /**
- * Wait for wallet connections to stabilize before fetching.
- *
- * Problem: Avail wallet restores from localStorage instantly while wagmi
- * reconnects async, so without a grace period the first fetch fires with
- * only availAddress, producing a partial result that gets replaced moments
- * later when ethAddress arrives (wasted request + UI flash).
- *
- * Solution: once *any* wallet is present, wait a short window for the
- * other to connect before enabling the query.  If both arrive within the
- * window the query fires once with the full set of addresses.
+ * Wallets restore at different speeds (wagmi reconnects async, the Avail
+ * wallet restores from a cookie). Debouncing the address pair means that when
+ * both arrive close together we fetch once with both, instead of fetching a
+ * partial list and replacing it a moment later.
  */
-const WALLET_SETTLE_MS = 1_500;
+const WALLET_SETTLE_MS = 1_000;
+
+export const TRANSACTIONS_QUERY_KEY = ["transactions"] as const;
 
 export function useTransactionsQuery() {
-  const { address: ethAddress, isReconnecting: ethReconnecting } = useAccount();
-  const { selected } = useAvailAccount();
-  const availAddress = selected?.address;
-  const inProcess = useTransactionsStore((s) => s.inProcess);
-  const queryClient = useQueryClient();
+  const { address: ethAddress } = useAccount();
+  const availAddress = useAvailAccount((s) => s.selected?.address);
 
-  const [settled, setSettled] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const bothPresent = !!(ethAddress && availAddress);
+  const addresses = useDebouncedValue(
+    `${ethAddress ?? ""}|${availAddress ?? ""}`,
+    WALLET_SETTLE_MS,
+  );
+  const [eth, avail] = addresses.split("|");
 
-  useEffect(() => {
-    if (!ethAddress && !availAddress) {
-      setSettled(false);
-      if (timerRef.current) clearTimeout(timerRef.current);
-      return;
-    }
-
-    if (bothPresent) {
-      setSettled(true);
-      if (timerRef.current) clearTimeout(timerRef.current);
-      return;
-    }
-
-    if (ethReconnecting) return;
-    if (!settled && !timerRef.current) {
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        setSettled(true);
-      }, WALLET_SETTLE_MS);
-    }
-
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-    };
-  }, [ethAddress, availAddress, bothPresent, ethReconnecting, settled]);
-
-  const query = useQuery({
-    queryKey: ["transactions", ethAddress ?? null, availAddress ?? null],
+  return useQuery({
+    queryKey: [...TRANSACTIONS_QUERY_KEY, eth || null, avail || null],
     queryFn: () =>
       getAllTransactions({
-        ethAddress: ethAddress ?? undefined,
-        availAddress: availAddress ?? undefined,
+        ethAddress: eth || undefined,
+        availAddress: avail || undefined,
       }),
-    enabled: settled && !!(ethAddress || availAddress),
-    refetchInterval: inProcess ? false : 20_000,
+    enabled: Boolean(eth || avail),
+    refetchInterval: 20_000,
     staleTime: 10_000,
-    retry: 3,
-    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 10_000),
+    retry: 2,
   });
-
-  const refetch = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: ["transactions"] });
-  }, [queryClient]);
-
-  return { ...query, refetch };
 }

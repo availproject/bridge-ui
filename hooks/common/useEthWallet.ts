@@ -6,7 +6,7 @@ import { useCallback, useMemo } from "react";
 import { useSwitchChain, useAccount } from "wagmi";
 import availTokenAbi from "@/constants/abis/availTokenAbi.json";
 import BigNumber from "bignumber.js";
-import { chainToAddresses } from "@/components/common/utils";
+import { chainToAddresses, chainToChainId } from "@/components/common/utils";
 
 /**
  * @desc All the functionalities related to wallet such as connecting, switching network, etc
@@ -62,14 +62,11 @@ export default function useEthWallet() {
         abi: availTokenAbi,
         functionName: "balanceOf",
         args: [activeUserAddress],
-        chainId
+        chainId: chainToChainId(Chain),
       });
-  
-      if (!balance) return new BigNumber(0);
-  
-      //@ts-ignore TODO: P2
-      return new BigNumber(balance);
-    }, [activeUserAddress, chainId]);
+
+      return new BigNumber(String(balance ?? 0));
+    }, [activeUserAddress]);
 
   return {
     activeUserAddress,

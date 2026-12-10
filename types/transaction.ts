@@ -1,3 +1,4 @@
+import type { TrackedClaim } from "@/stores/transfers";
 import { Chain, TransactionStatus } from "./common";
 
 export enum TRANSACTION_TYPES {
@@ -69,7 +70,7 @@ export interface sendMessageParams {
     ArbitraryMessage?: `0x${string}`;
     FungibleToken?: {
       assetId: string;
-      amount: BigInt;
+      amount: bigint;
     };
   };
   to: `${string}`;
@@ -99,5 +100,13 @@ export interface Transaction {
   message?: string;
   blockHash?: `0x${string}`;
   destinationBlockhash?: `0x${string}`;
-  timeRemaining?: number;
+  isWormhole?: boolean;
+}
+
+/** A row in the Activity list. */
+export interface ActivityTransaction extends Transaction {
+  /** "local" = submitted from this browser, not indexed yet. */
+  origin: "indexer" | "local";
+  /** Set when a claim was submitted from this browser but is not indexed yet. */
+  claim?: TrackedClaim;
 }

@@ -1,4 +1,3 @@
-/* eslint-disable import/no-anonymous-default-export */
 
 
 import { http, createConfig } from '@wagmi/core'
@@ -22,6 +21,9 @@ export const config = createConfig(
     appDescription: "Official UI for the Avail Bridge",
     appIcon: "https://bridge.availproject.org/favicon.ico",
     ssr: true,
+    // Family's embedded wallet injects scripts from app.family.co on every
+    // page load and shows up as an "installed" wallet. Not used here.
+    enableFamily: false,
   }),
 )
 

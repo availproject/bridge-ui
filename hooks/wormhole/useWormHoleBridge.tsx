@@ -167,7 +167,7 @@ export default function useWormHoleBridge() {
         throw new Error(`WORMHOLE_BRIDGE_INITITATE_FAILED: ${e} `);
       }
     },
-    [walletClient],
+    [walletClient, address, validateandSwitchChain],
   );
 
   return {

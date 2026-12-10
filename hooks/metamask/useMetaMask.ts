@@ -1,10 +1,9 @@
-import { use, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useMetaMaskContext } from './MetamaskContext';
 import { useRequest } from './useRequest';
 import { GetSnapsResponse } from './types';
 import { defaultSnapOrigin } from '.';
-import { log } from 'console';
 
 /**
  * A Hook to retrieve useful data from MetaMask.
@@ -14,7 +13,6 @@ export const useMetaMask = () => {
   const { provider, setInstalledSnap, installedSnap } = useMetaMaskContext();
   const request = useRequest();
 
-  const [isFlask, setIsFlask] = useState(false);
   const [metamaskInstalled, setMetamaskInstalled] = useState(false);
 
   useEffect(() => {
@@ -29,23 +27,10 @@ export const useMetaMask = () => {
     };
 
     detectMetaMask();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const snapsDetected = provider !== null;
 
-  /**
-   * Detect if the version of MetaMask is Flask.
-   */
-  const detectFlask = async () => {
-    const clientVersion = await request({
-      method: 'web3_clientVersion',
-    });
-
-    const isFlaskDetected = (clientVersion as string[])?.includes('flask');
-
-    setIsFlask(isFlaskDetected);
-  };
 
   /**
    * Detect if MetaMask is installed.
@@ -78,5 +63,5 @@ export const useMetaMask = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider]);
 
-  return { isFlask, snapsDetected, installedSnap, getSnap, detectMetaMask, metamaskInstalled };
+  return { snapsDetected, installedSnap, getSnap, detectMetaMask, metamaskInstalled };
 };
