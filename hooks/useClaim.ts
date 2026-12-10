@@ -20,7 +20,7 @@ import {
 import { executeTransaction } from "@/services/pallet";
 
 import { useAvailAccount } from "@/stores/availwallet";
-import { useApi } from "@/stores/api";
+import { getConnectedApi } from "@/stores/api";
 import useEthWallet from "./common/useEthWallet";
 import { useInvokeSnap } from "./metamask/useInvokeSnap";
 
@@ -39,7 +39,6 @@ export default function useClaim() {
   const { validateandSwitchChain } = useEthWallet();
   const { selected } = useAvailAccount();
   const { address } = useAccount();
-  const { api, ensureConnection } = useApi();
   const invokeSnap = useInvokeSnap();
 
   /** HELPER FUNCTIONS */
@@ -87,7 +86,7 @@ export default function useClaim() {
         ],
       });
       return result;
-    } catch (e: any) {
+    } catch (e) {
       throw new Error(`ERROR_RECIEVE_AVAIL ${e}`);
     }
   }
@@ -146,7 +145,7 @@ export default function useClaim() {
             status: "Failed",
             message: txnStatus.error.message,
           };
-    } catch (e: any) {
+    } catch (e) {
       Logger.error(`ERROR_IN_SNAP_VECTOR_EXECUTE: ${e}`);
       throw e;
     }
@@ -164,7 +163,6 @@ export default function useClaim() {
 
   const initClaimAvailToEth = async ({
     blockhash,
-    sourceTransactionHash,
     sourceTransactionIndex,
     atomicAmount,
     senderAddress,
@@ -187,7 +185,7 @@ export default function useClaim() {
         );
       }
       return receive;
-    } catch (e: any) {
+    } catch (e) {
       Logger.error(
         `CLAIM FAILED: ${e}`,
         ["receiver_address", receiverAddress],
@@ -214,15 +212,12 @@ export default function useClaim() {
 
   const initClaimEthtoAvail = async ({
     executeParams,
-    sourceTransactionHash,
     atomicAmount,
   }: AvailClaimParams) => {
     try {
       if (!selected) throw new Error("Connect a Avail account");
 
-      if (!api || !api.isConnected || !api.isReady) await ensureConnection();
-      if (!api?.isReady)
-        throw new Error("Uh oh! Failed to connect to Avail Api");
+      const api = await getConnectedApi();
 
       const availBalance = await getTokenBalance(Chain.AVAIL, selected.address, api);
       if (!availBalance) {
@@ -271,14 +266,14 @@ export default function useClaim() {
 
       const execute =
         selected.source === "MetamaskSnap"
-          ? await snapVectorExecute({ api: api!, executeParams: params })
-          : await executeTransaction(params, selected!, api!);
+          ? await snapVectorExecute({ api, executeParams: params })
+          : await executeTransaction(params, selected, api);
 
       Logger.info(
         `ETH_TO_AVAIL_CLAIM_SUCCESS ${execute.txHash} claim_to: ${executeParams.to} amount: ${atomicAmount}`
       );
       return execute;
-    } catch (e: any) {
+    } catch (e) {
       Logger.error(
         `CLAIM FAILED: ${e}`,
         ["receiver_address", executeParams.to],

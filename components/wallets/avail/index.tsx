@@ -1,230 +1,118 @@
 "use client";
 
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState } from "react";
 import { getWallets, Wallet, WalletAccount } from "@talismn/connect-wallets";
 import { useCookies } from "react-cookie";
-import { useInvokeSnap, useMetaMask, useRequestSnap } from "@/hooks/metamask";
-import { DisconnectWallet } from './disconnectWallet';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { AccountSelector } from './accountSelector';
-import { updateMetadata } from './utils';
-import { WalletSelector } from './walletSelector';
-import { ArrowLeft, InfoIcon } from 'lucide-react';
-import { showFailedMessage } from '@/utils/toasts';
-import { ExtendedWalletAccount } from './types';
-import { Logger } from '@/utils/logger';
-import { useAvailAccount } from '@/stores/availwallet';
-import { useApi } from '@/stores/api';
+import { ExternalLink } from "lucide-react";
+import { useInvokeSnap, useRequestSnap } from "@/hooks/metamask";
+import { AVAIL_SNAP, substrateAccounts } from "@/hooks/common/useRestoreAvailWallet";
+import { useAvailAccount } from "@/stores/availwallet";
+import { useApi } from "@/stores/api";
+import { Logger } from "@/utils/logger";
+import { AccountSelector } from "./accountSelector";
+import { WalletSelector } from "./walletSelector";
+import { updateMetadata } from "./utils";
 
-export default function AvailWalletConnect() {
-  const [open, setOpen] = useState(false);
-  const [supportedWallets, setSupportedWallets] = useState<Wallet[]>([]);
-  const [enabledAccounts, setEnabledAccounts] = useState<WalletAccount[]>([]);
+const COOKIE_OPTIONS = { path: "/", sameSite: true } as const;
+const CANCELLED = "Connection cancelled. Please try again.";
+
+/**
+ * Avail wallet list → account list. Rendered inside the connect flow; calls
+ * `onConnected` once an account is chosen.
+ */
+export function AvailWalletPicker({ onConnected }: { onConnected: () => void }) {
+  // Read once per mount: the flow mounts this when the step opens, so
+  // extensions that injected after page load are picked up.
+  const [wallets] = useState(() => getWallets());
+  const [accounts, setAccounts] = useState<WalletAccount[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const requestSnap = useRequestSnap();
   const invokeSnap = useInvokeSnap();
-  const {api} = useApi();
-  
-  const [cookie, setCookie, removeCookie] = useCookies([
-    "substrateAddress", 
-    "substrateWallet", 
-    "metadataUpdated"
+  const [cookie, setCookie] = useCookies([
+    "metadataUpdated",
+    "substrateAddress",
+    "substrateWallet",
   ]);
-  
-  const { 
-    selected, 
-    setSelected, 
-    selectedWallet, 
-    setSelectedWallet 
-  } = useAvailAccount();
-  
-  const { installedSnap, metamaskInstalled } = useMetaMask();
+  const { setSelected, selectedWallet, setSelectedWallet } = useAvailAccount();
 
-  const getSupportedWallets = useCallback(() => {
-    const wallets = getWallets();
-    setSupportedWallets(wallets);
-    return wallets;
-  }, []);
+  const remember = (address: string, walletTitle: string) => {
+    setCookie("substrateAddress", address, COOKIE_OPTIONS);
+    setCookie("substrateWallet", walletTitle, COOKIE_OPTIONS);
+  };
 
-  useEffect(() => {
-    (async () => {
-      const wallets = getSupportedWallets();
-  
-      if (cookie.substrateAddress && cookie.substrateWallet) {
-        if (cookie.substrateWallet === "MetamaskSnap" && installedSnap) {
-          setSelected({
-            address: cookie.substrateAddress as string,
-            source: "MetamaskSnap",
-          });
-        } else {
-          const selectedWallet = wallets.find((wallet) => {
-            return wallet.title == cookie.substrateWallet;
-          });
-  
-          if (!selectedWallet) {
-            return;
-          }
-  
-          (selectedWallet.enable("bridge-ui") as any).then(() => {
-            selectedWallet.getAccounts().then((accounts: WalletAccount[]) => {
-              const enabledAccounts = (
-                accounts as ExtendedWalletAccount[]
-              ).filter((account) => {
-                return account.type! !== "ethereum";
-              });
-              const selected = enabledAccounts.find(
-                (account) => account.address == cookie.substrateAddress
-              );
-  
-              if (!selected) {
-                return;
-              }
-  
-              setSelectedWallet(selectedWallet);
-              setEnabledAccounts(enabledAccounts);
-              setSelected(selected);
-            });
-          });
-        }
-      }
-    })();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    cookie.substrateAddress, 
-    cookie.substrateWallet, 
-    installedSnap,
-    metamaskInstalled,
-    getSupportedWallets
-  ]);
-
-  
-  const handleWalletSelect = useCallback(async (wallet: Wallet) => {
-    if (wallet.title === 'MetamaskSnap') {
-      try{
+  const selectWallet = async (wallet: Wallet) => {
+    setError(null);
+    try {
+      if (wallet.title === AVAIL_SNAP) {
         await requestSnap();
-        const address = await invokeSnap({ method: "getAddress" });
-        setSelected({ address: address as string, source: "MetamaskSnap" });
-        setCookie("substrateAddress", address, { path: "/", sameSite: true });
-        setCookie("substrateWallet", "MetamaskSnap", { path: "/", sameSite: true });
-      } catch (error) {
-        showFailedMessage({
-          title: "Failed to connect to Avail Snap, please try again later.",
-        })
-        console.error("Failed to connect to Avail Snap", error);
+        const address = (await invokeSnap({ method: "getAddress" })) as string;
+        setSelected({ address, source: AVAIL_SNAP } as WalletAccount);
+        remember(address, AVAIL_SNAP);
+        onConnected();
+        return;
       }
-    } else {
       setSelectedWallet(wallet);
       await wallet.enable("bridge-ui");
-      const accounts = await wallet.getAccounts();
-      //@ts-expect-error - type is not defined in the WalletAccount interface but it exists
-      const substrateAccounts = accounts.filter(account => account.type !== "ethereum");
-      setEnabledAccounts(substrateAccounts);
+      setAccounts(substrateAccounts(await wallet.getAccounts()));
+    } catch (err) {
+      Logger.error(`AVAIL_WALLET_CONNECT_FAILED ${wallet.title}: ${err}`);
+      setError(CANCELLED);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [installedSnap, metamaskInstalled]);
+  };
 
-  const handleAccountSelect = useCallback(async (account: WalletAccount) => {
+  const selectAccount = async (account: WalletAccount) => {
     setSelected(account);
-    setCookie("substrateAddress", account.address, { path: "/", sameSite: true });
-    setCookie("substrateWallet", selectedWallet?.title, { path: "/", sameSite: true });
-    await updateMetadata({
-      api: api,
-      account,
-      metadataCookie: cookie.metadataUpdated,
-      selectedWallet: selectedWallet!,
-      setCookie,
-    })
-    setOpen(false);
-    Logger.info(`AVAIL_WALLET_CONNECT - ${selectedWallet?.title} - ${account.address}`,);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedWallet]);
-
-
-  const handleDisconnect = useCallback(() => {
-    removeCookie("substrateAddress");
-    removeCookie("substrateWallet");
-    setSelected(null);
-    setSelectedWallet(null);
-    setEnabledAccounts([]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    remember(account.address, selectedWallet?.title ?? "");
+    Logger.info(`AVAIL_WALLET_CONNECT ${selectedWallet?.title} ${account.address}`);
+    onConnected();
+    if (selectedWallet) {
+      await updateMetadata({
+        api: useApi.getState().api,
+        account,
+        metadataCookie: cookie.metadataUpdated,
+        selectedWallet,
+        setCookie,
+      });
+    }
+  };
 
   return (
     <>
-      {selected ? (
-        <DisconnectWallet 
-          selected={selected} 
-          installedSnap={installedSnap} 
-          onDisconnect={handleDisconnect} 
-        />
-      ) : (
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button variant="primary" size="sm" className="!ml-2">
-              Connect Wallet
-            </Button>
-          </DialogTrigger>
-          
-          <DialogContent className="sm:max-w-[425px] bg-[#252831] border-2 border-[#3a3b3cb1] rounded-xl">
-            <DialogHeader>
-              <DialogTitle className="font-thicccboibold text-3xl text-white">
-                Connect Wallet
-              </DialogTitle>
-              
-              {enabledAccounts.length === 0 ? ( <>
-                <DialogDescription className="font-thicccboiregular text-md text-white text-opacity-70 pt-2">
-                <div className="flex flex-row font-ppmori items-start justify-start pt-3 space-x-2">
-                  <InfoIcon />
-                  <span>
-                    Don&apos;t have an Avail Wallet yet? Check out the{" "}
-                    <a
-                      href="https://docs.availproject.org/docs/da/user-guides/accounts"
-                      className="underline"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Avail accounts guide
-                    </a>.
-                  </span>
-                </div>
-              </DialogDescription>
-              <div className='pb-3'/>
-                <WalletSelector 
-                  supportedWallets={supportedWallets} 
-                  onWalletSelect={handleWalletSelect}
-                 metamaskInstalled={metamaskInstalled}
-                />
-                </>
-              ) : (
-                <AccountSelector 
-                  selectedWallet={selectedWallet}
-                  enabledAccounts={enabledAccounts}
-                  onAccountSelect={handleAccountSelect}
-                />
-              )}
-            </DialogHeader>
-            <DialogFooter className="flex w-full mt-2 text-white text-opacity-70 font-ppmori font-light !flex-col !items-center !justify-center">
-                <div>
-                  {enabledAccounts && enabledAccounts.length > 0
-                    ? 
-                      <Button
-                        disabled={enabledAccounts.length <= 0}
-                        variant={"outline"}
-                        className="!bg-[#252831] hover:text-white !border-0 !p-0 "
-                        onClick={() => {
-                          setEnabledAccounts([]);
-                          setSelected(null);
-                        }}
-                      >
-                      <ArrowLeft className='h-7 w-7 pr-2'/> <span className='text-lg'>Go back to wallets</span>
-                      </Button>
-    
-                    :  <p> Scroll to find more{" "} wallets </p>}
-               </div>
-              </DialogFooter>
-          </DialogContent>
-        </Dialog>
+      {error && (
+        <p role="alert" className="bg-red-500/15 px-5 py-2 text-sm text-red-300">
+          {error}
+        </p>
       )}
+      <div className="p-4">
+        {accounts ? (
+          <AccountSelector
+            selectedWallet={selectedWallet}
+            enabledAccounts={accounts}
+            onAccountSelect={selectAccount}
+          />
+        ) : (
+          <WalletSelector supportedWallets={wallets} onWalletSelect={selectWallet} />
+        )}
+      </div>
+      <p className="border-t border-bridge-border px-5 py-3.5 text-center text-xs text-bridge-muted">
+        {accounts ? (
+          <button type="button" onClick={() => setAccounts(null)} className="text-bridge-accent hover:underline">
+            Use a different wallet
+          </button>
+        ) : (
+          <>
+            New to Avail?{" "}
+            <a
+              href="https://docs.availproject.org/docs/da/user-guides/accounts"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 text-bridge-accent hover:underline"
+            >
+              Set up an account <ExternalLink className="h-3 w-3" />
+            </a>
+          </>
+        )}
+      </p>
     </>
   );
 }

@@ -1,75 +1,63 @@
-/* eslint-disable @next/next/no-img-element */
-import React, { memo, useEffect } from "react";
+import { useMemo } from "react";
 import Image from "next/image";
 import { Wallet } from "@talismn/connect-wallets";
-import { Button } from "@/components/ui/button";
 import { WalletSelectionProps } from "./types";
 
-export const WalletSelector = memo(
-  ({
-    supportedWallets,
-    onWalletSelect,
-    metamaskInstalled,
-  }: WalletSelectionProps) => {
-    const sortedWallets = React.useMemo(
-      () =>
-        supportedWallets.sort((a, b) => {
-          if (a.installed && !b.installed) return -1;
-          if (!a.installed && b.installed) return 1;
+const PREFERRED = "SubWallet";
 
-          if (a.title === "SubWallet") return -1;
-          if (b.title === "SubWallet") return 1;
-          return 0;
-        }),
-      [supportedWallets],
-    );
+export function WalletSelector({ supportedWallets, onWalletSelect }: WalletSelectionProps) {
+  // Installed first, SubWallet on top. Copy before sorting: props are read-only.
+  const wallets = useMemo(
+    () =>
+      [...supportedWallets].sort(
+        (a, b) =>
+          Number(b.installed) - Number(a.installed) ||
+          Number(b.title === PREFERRED) - Number(a.title === PREFERRED),
+      ),
+    [supportedWallets],
+  );
 
-    return (
-      <div className="flex flex-col gap-3 max-h-72 overflow-y-scroll">
-        {/* Metamask Snap Button */}
-        {/*<Button
-        variant="default"
-        disabled={!metamaskInstalled}
-        className="!text-lg font-thin bg-[#3a3b3cb1] text-left font-ppmori rounded-xl !p-8"
-        onClick={() => onWalletSelect({ title: 'MetamaskSnap' } as Wallet)}
-        key="Metamask"
-      >
-        <div className="flex flex-row">
-          <Image
-            alt="Metamask Snap"
-            src="/images/availsnap.png"
-            width={6}
-            height={6}
-            className="mr-4 h-6 w-6"
-          />
-          Avail Snap
-        </div>
-      </Button>*/}
+  return (
+    <div className="-mx-1 flex max-h-80 flex-col gap-1.5 overflow-y-auto px-1">
+      {wallets.map((wallet: Wallet) => {
+        const content = (
+          <>
+            <Image src={wallet.logo.src} alt="" width={28} height={28} className="h-7 w-7" />
+            <span className="flex-1 font-medium">{wallet.title}</span>
+            {wallet.installed ? (
+              <span className="flex items-center gap-1.5 text-xs text-bridge-muted">
+                <span className="h-1.5 w-1.5 rounded-full bg-bridge-accent" />
+                Installed
+              </span>
+            ) : (
+              <span className="text-xs text-bridge-muted">Install ↗</span>
+            )}
+          </>
+        );
+        const className =
+          "flex h-14 shrink-0 items-center gap-3 rounded-xl border border-bridge-border bg-bridge-panel px-4 text-left transition-colors hover:border-white/15 hover:bg-bridge-pill";
 
-        {/* Other Wallets */}
-        {sortedWallets.map((wallet: Wallet) => (
-          <Button
+        return wallet.installed ? (
+          <button
             key={wallet.title}
-            variant="default"
-            disabled={!wallet.installed}
-            className="!text-lg font-thin bg-[#3a3b3cb1] text-left font-ppmori rounded-xl !p-8"
+            type="button"
             onClick={() => onWalletSelect(wallet)}
+            className={className}
           >
-            <div className="flex flex-row">
-              <Image
-                alt={wallet.title}
-                height={20}
-                width={20}
-                src={wallet.logo.src}
-                className="mr-4"
-              />
-              {wallet.title}
-            </div>
-          </Button>
-        ))}
-      </div>
-    );
-  },
-);
-
-WalletSelector.displayName = "WalletSelector";
+            {content}
+          </button>
+        ) : (
+          <a
+            key={wallet.title}
+            href={wallet.installUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${className} opacity-50 hover:opacity-100`}
+          >
+            {content}
+          </a>
+        );
+      })}
+    </div>
+  );
+}

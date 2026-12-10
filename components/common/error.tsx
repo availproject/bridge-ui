@@ -1,129 +1,76 @@
+"use client";
+
+import { useState } from "react";
+import { AlertCircle, Check, Copy } from "lucide-react";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
-  DialogFooter,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { RxCrossCircled } from "react-icons/rx";
-import { Copy } from "lucide-react";
-import { useState } from "react";
-import { parseError } from "@/utils/parsers";
 import { useCommonStore } from "@/stores/common";
+import { parseError } from "@/utils/parsers";
 
-export const ErrorDialog = () => {
+const FAQ_URL =
+  "https://avail-project.notion.site/Avail-Bridge-FAQs-13de67c666dd800ea9b9fd4d8935bd94";
 
-  const { errorDialog, successDialog } = useCommonStore();
-  const { isOpen, onOpenChange, error } = errorDialog;
-  const { claimDialog } = successDialog
+export function ErrorDialog() {
+  const { errorDialog, closeError } = useCommonStore();
   const [copied, setCopied] = useState(false);
+  const { isOpen, error, isClaim } = errorDialog;
 
-  if (!isOpen) return null;
+  const raw = (error instanceof Error ? error.message : error) || "Unknown error";
+  const friendly = isOpen ? parseError(error) : raw;
+  // parseError returns the input unchanged when it has no friendlier message.
+  const isGeneric = friendly === raw || friendly === "Something went wrong!";
 
-  const copyToClipboard = () => {
-    if (error) {
-      navigator.clipboard.writeText(error.toString());
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
+  const copy = async () => {
+    await navigator.clipboard.writeText(raw);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
-  const errorMessage = error?.toString() || "Unknown error occurred";
-  const parsedError = parseError(errorMessage);
-  const isGenericError =
-    parsedError === errorMessage || parsedError === "Something went wrong!";
-
-  const truncatedError =
-    errorMessage.length > 150
-      ? errorMessage.slice(0, 60) + "..."
-      : errorMessage;
-
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="sm:max-w-md bg-[#252831] !border-0 !overflow-hidden">
-        <DialogHeader>
-          <DialogTitle className="font-thicccboisemibold text-white text-2xl mb-2">
-            Transaction Failed
+    <Dialog open={isOpen} onOpenChange={(open) => !open && closeError()}>
+      <DialogContent className="max-w-[400px] rounded-2xl border border-bridge-border bg-bridge-card p-6 text-white">
+        <DialogHeader className="items-center space-y-3 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
+            <AlertCircle className="h-6 w-6 text-red-400" />
+          </div>
+          <DialogTitle className="font-medium text-lg">
+            {isGeneric ? "Transaction failed" : friendly}
           </DialogTitle>
-          <div className="border-b border border-white border-opacity-20"></div>
+          <DialogDescription className="text-sm text-bridge-muted">
+            {isClaim && "Your funds are safe. "}
+            Check the{" "}
+            <a
+              href={FAQ_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-bridge-accent hover:underline"
+            >
+              FAQs
+            </a>{" "}
+            or try again in a moment.
+          </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col items-center justify-center mt-2">
-          <div className="w-full h-20 mx-auto rounded-xl flex flex-col items-center justify-center">
-            <RxCrossCircled className="h-16 w-16" color="BB3636" />
+        {isGeneric && (
+          <div className="relative mt-2 rounded-xl bg-bridge-panel p-3 pr-10">
+            <p className="max-h-24 overflow-y-auto break-words font-mono text-xs text-bridge-muted">
+              {raw}
+            </p>
+            <button
+              type="button"
+              onClick={copy}
+              aria-label="Copy error"
+              className="absolute right-2 top-2 rounded-md p-1 text-bridge-muted hover:bg-white/5 hover:text-white"
+            >
+              {copied ? <Check className="h-4 w-4 text-bridge-success" /> : <Copy className="h-4 w-4" />}
+            </button>
           </div>
-
-          <div className="flex flex-col space-y-2 items-center justify-center">
-            <div className="font-thicccboisemibold text-center text-white text-xl mt-3 w-[90%]">
-              {!isGenericError ? (
-                parsedError
-              ) : (
-                <p>
-                  Uh Oh! We ran into an
-                  <br /> unexpected error
-                </p>
-              )}
-            </div>
-
-            <span>
-              <p className="text-white/70 text-center w-[80%] mx-auto text-sm mt-4">
-                {claimDialog && (
-                  <>
-                    <span>Don&#39;t fret, yours funds are safe. </span>
-                    <br className="mb-2 pb-2" />
-                  </>
-                )}{" "}
-                in the meanwhile you can{" "}
-                <a
-                  className="text-white underline"
-                  target="_blank"
-                  href="https://avail-project.notion.site/Avail-Bridge-FAQs-13de67c666dd800ea9b9fd4d8935bd94"
-                >
-                  visit our FAQs
-                </a>{" "}
-                for common issues, or retry after a while.
-              </p>
-            </span>
-
-            {isGenericError && (
-              <div className="!max-w-[80%] !mt-6 bg-black/50 rounded-lg p-3">
-                <div className="relative">
-                  <p className="text-white/70 text-sm break-words overflow-hidden text-ellipsis max-h-[4.5rem] overflow-y-auto pr-4 w-full">
-                    {truncatedError}
-                  </p>
-                  <button
-                    onClick={copyToClipboard}
-                    className="absolute right-0 top-0 p-1 rounded hover:bg-white/10 transition-colors"
-                    aria-label="Copy error message"
-                  >
-                    <Copy
-                      size={16}
-                      className={`${
-                        copied ? "text-green-500" : "text-white/70"
-                      }`}
-                    />
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-        <DialogFooter className="mt-4 text-center">
-          <DialogClose asChild>
-            <div className="w-full">
-              <a
-                href="https://avail-project.notion.site/159e67c666dd811c8cf5e13903418d78"
-                className="text-white underline mx-auto text-sm"
-                target="_blank"
-              >
-                Found a bug? Submit feedback here
-              </a>
-            </div>
-          </DialogClose>
-        </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );
-};
-
-export default ErrorDialog;
+}

@@ -3,159 +3,116 @@ import { appConfig } from "@/config/default";
 import { Transaction } from "@/types/transaction";
 import { Chain, TransactionStatus } from "@/types/common";
 import { Logger } from "@/utils/logger";
-import { fetchWormholeTransactions } from "@/hooks/wormhole/helper";
-import { fetchAllLiquidityBridgeTransactions } from "./bridgeapi";
+import { fetchWormholeTransactions, IAddress } from "@/hooks/wormhole/helper";
 
-const bridgeApiInstance = axios.create({
+const bridgeApi = axios.create({
   baseURL: appConfig.bridgeApiBaseUrl,
-  headers: {
-    "Content-Type": "application/json",
-  },
+  headers: { "Content-Type": "application/json" },
   withCredentials: false,
+  timeout: 15_000,
 });
 
-type TransactionQueryParams = {
-  availAddress?: string;
-  ethAddress?: string;
+type BridgeApiStatus = "ClaimReady" | "Bridged" | "Pending" | (string & {});
+
+interface BridgeApiTransaction {
+  direction: "EthAvail" | "AvailEth";
+  status: BridgeApiStatus;
+  sourceTxHash: `0x${string}`;
+  sender: string;
+  receiver: string;
+  amount: string;
+  sourceBlockHash?: string;
+  sourceBlockNumber?: number;
+  sourceTxIndex?: number;
+  messageId?: string | number;
+  destinationBlockNumber?: number;
+  destinationTxIndex?: number;
+  timestamp?: number;
+}
+
+const BRIDGE_API_STATUS: Record<string, TransactionStatus> = {
+  ClaimReady: TransactionStatus.READY_TO_CLAIM,
+  Bridged: TransactionStatus.CLAIMED,
+  Pending: TransactionStatus.PENDING,
 };
+
+function toTransaction(tx: BridgeApiTransaction): Transaction {
+  const isEthToAvail = tx.direction === "EthAvail";
+  return {
+    sourceTransactionHash: tx.sourceTxHash,
+    depositorAddress: tx.sender,
+    receiverAddress: tx.receiver,
+    sourceChain: isEthToAvail ? Chain.ETH : Chain.AVAIL,
+    destinationChain: isEthToAvail ? Chain.AVAIL : Chain.ETH,
+    status: BRIDGE_API_STATUS[tx.status] ?? TransactionStatus.PENDING,
+    amount: tx.amount,
+    sourceBlockHash: tx.sourceBlockHash,
+    sourceBlockNumber: tx.sourceBlockNumber,
+    sourceTransactionIndex: tx.sourceTxIndex,
+    messageId: tx.messageId ? Number(tx.messageId) : undefined,
+    destinationTransactionBlockNumber: tx.destinationBlockNumber,
+    destinationTransactionIndex: tx.destinationTxIndex,
+    sourceTimestamp: tx.timestamp ? tx.timestamp * 1000 : 0,
+  };
+}
 
 async function fetchBridgeApiTransactions(
   ethAddress?: string,
   availAddress?: string,
 ): Promise<Transaction[]> {
-  try {
-    const params: Record<string, string> = {};
-    if (ethAddress) params.ethAddress = ethAddress;
-    if (availAddress) params.availAddress = availAddress;
+  const params: Record<string, string> = {};
+  if (ethAddress) params.ethAddress = ethAddress;
+  if (availAddress) params.availAddress = availAddress;
 
-    if (!ethAddress && !availAddress) {
-      return [];
-    }
-
-    const response = await bridgeApiInstance.get(`/v1/transactions`, {
-      params,
-    });
-
-    const apiTransactions = response.data || [];
-
-    // Map API response to Transaction type
-    return apiTransactions.map((tx: any) => {
-      // Parse direction to get source and destination chains
-      const isEthToAvail = tx.direction === "EthAvail";
-      const sourceChain = isEthToAvail ? Chain.ETH : Chain.AVAIL;
-      const destinationChain = isEthToAvail ? Chain.AVAIL : Chain.ETH;
-
-      // Map status from API to TransactionStatus enum
-      let status;
-      switch (tx.status) {
-        case "ClaimReady":
-          status = TransactionStatus.READY_TO_CLAIM;
-          break;
-        case "Bridged":
-          status = TransactionStatus.CLAIMED;
-          break;
-        case "Pending":
-          status = TransactionStatus.PENDING;
-          break;
-        default:
-          status = TransactionStatus.PENDING;
-      }
-
-      return {
-        sourceTransactionHash: tx.sourceTxHash,
-        depositorAddress: tx.sender,
-        receiverAddress: tx.receiver,
-        sourceChain,
-        destinationChain,
-        status,
-        amount: tx.amount,
-        sourceBlockHash: tx.sourceBlockHash,
-        sourceBlockNumber: tx.sourceBlockNumber,
-        sourceTransactionIndex: tx.sourceTxIndex,
-        messageId: tx.messageId ? Number(tx.messageId) : undefined,
-        destinationTransactionBlockNumber: tx.destinationBlockNumber,
-        destinationTransactionIndex: tx.destinationTxIndex,
-        timeRemaining: tx.claimEstimate,
-        sourceTimestamp: tx.timestamp
-          ? tx.timestamp * 1000
-          : 0,
-      };
-    });
-  } catch (e: any) {
-    Logger.error(`ERROR_FETCHING_BRIDGE_API_TRANSACTIONS: ${e}`);
-    return [];
-  }
+  const { data } = await bridgeApi.get<BridgeApiTransaction[]>(
+    "/v1/transactions",
+    { params },
+  );
+  return (data ?? []).map(toTransaction);
 }
 
-export const getAllTransactions = async ({
-  availAddress,
+/**
+ * Fetches every source in parallel and returns once all have settled, so the
+ * list renders in one go instead of flickering as sources arrive. Each source
+ * has its own timeout, so a slow one can delay the list by at most ~15s.
+ *
+ * Throws only when every source failed, so TanStack Query keeps the last good
+ * data instead of replacing it with an empty list.
+ */
+export async function getAllTransactions({
   ethAddress,
-}: TransactionQueryParams): Promise<Transaction[]> => {
+  availAddress,
+}: {
+  ethAddress?: string;
+  availAddress?: string;
+}): Promise<Transaction[]> {
+  if (!ethAddress && !availAddress) return [];
 
-  const seenHashes = new Set<string>();
-
-  const fetchPromises: Promise<Transaction[]>[] = [];
-
-  if (ethAddress || availAddress) {
-    fetchPromises.push(
-      fetchBridgeApiTransactions(ethAddress, availAddress).catch((err) => {
-        Logger.error(`Failed to fetch Bridge API transactions: ${err}`);
-        return [];
-      }),
-    );
-  }
-
+  const sources: Promise<Transaction[]>[] = [
+    fetchBridgeApiTransactions(ethAddress, availAddress),
+  ];
   if (ethAddress) {
-    fetchPromises.push(
-      fetchWormholeTransactions(false, ethAddress as `0x${string}`).catch(
-        (err) => {
-          Logger.error(`Failed to fetch Wormhole transactions: ${err}`);
-          return [];
-        },
-      ),
-      fetchAllLiquidityBridgeTransactions(
-        false,
-        ethAddress as `0x${string}`,
-      ).catch((err) => {
-        Logger.error(`Failed to fetch Liquidity Bridge transactions: ${err}`);
-        return [];
-      }),
-    );
+    sources.push(fetchWormholeTransactions(ethAddress as IAddress));
   }
 
-  if (availAddress) {
-    fetchPromises.push(
-      fetchAllLiquidityBridgeTransactions(
-        false,
-        availAddress as `0x${string}`,
-      ).catch((err) => {
-        Logger.error(
-          `Failed to fetch Liquidity Bridge transactions for Avail: ${err}`,
-        );
-        return [];
-      }),
-    );
-  }
-
-  const results = await Promise.allSettled(fetchPromises);
-  const successfulResults = results
-    .filter(
-      (result): result is PromiseFulfilledResult<Transaction[]> =>
-        result.status === "fulfilled",
-    )
-    .map((result) => result.value);
-
-  if (successfulResults.length === 0 && results.length > 0) {
-    throw new Error("All transaction fetches failed");
-  }
-
-  const allTransactions: Transaction[] = successfulResults.flat();
-
-  return allTransactions.filter((txn) => {
-    if (!seenHashes.has(txn.sourceTransactionHash)) {
-      seenHashes.add(txn.sourceTransactionHash);
-      return true;
+  const results = await Promise.allSettled(sources);
+  const fulfilled: Transaction[][] = [];
+  for (const result of results) {
+    if (result.status === "fulfilled") {
+      fulfilled.push(result.value);
+    } else {
+      Logger.error(`TRANSACTIONS_SOURCE_FAILED: ${result.reason}`);
     }
-    return false;
+  }
+  if (fulfilled.length === 0) {
+    throw new Error("Failed to fetch transactions");
+  }
+
+  const seen = new Set<string>();
+  return fulfilled.flat().filter((txn) => {
+    const key = txn.sourceTransactionHash.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
-};
+}

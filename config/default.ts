@@ -9,19 +9,8 @@ type AppConfig = {
     base: Chain;
   };
   bridgeApiBaseUrl: string;
-  bridgeIndexerPollingInterval: number;
-  bridgePricePollingInterval: number;
-  bridgeHeadsPollingInterval: number;
-  liquidityBridgeApiBaseUrl: string;
-  bridgeLimits: {
-    baseAvail: {
-      min: number;
-      max: number;
-    };
-  };
   contracts: {
     ethereum: {
-      liquidityBridgeAddress: string;
       availToken: string;
       bridge: string;
       manager: string;
@@ -31,16 +20,12 @@ type AppConfig = {
       };
     };
     base: {
-      liquidityBridgeAddress: string;
       availToken: string;
       manager: string;
       transceiver: {
         wormhole: string;
         pauser: string;
       };
-    };
-    avail: {
-      liquidityBridgeAddress: string;
     };
   };
 };
@@ -56,23 +41,8 @@ export const appConfig: AppConfig = {
   },
   bridgeApiBaseUrl:
     process.env.NEXT_PUBLIC_BRIDGE_API_URL || "http://0.0.0.0:8080",
-  liquidityBridgeApiBaseUrl:
-    process.env.NEXT_PUBLIC_LIQUIDITY_BRIDGE_API_URL ||
-    "https://turing-liquidity-bridge.fra.avail.so",
-  bridgeIndexerPollingInterval: 30,
-  bridgeHeadsPollingInterval: 600,
-  bridgePricePollingInterval: 60,
-  bridgeLimits: {
-    baseAvail: {
-      min: Number(process.env.NEXT_PUBLIC_BASE_AVAIL_MIN_AMOUNT) || 1,
-      max: Number(process.env.NEXT_PUBLIC_BASE_AVAIL_MAX_AMOUNT) || 5000,
-    },
-  },
   contracts: {
     ethereum: {
-      liquidityBridgeAddress:
-        process.env.NEXT_PUBLIC_LP_ADDRESS_ETH ||
-        "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
       availToken:
         process.env.NEXT_PUBLIC_AVAIL_TOKEN_ETH ||
         "0xb1c3cb9b5e598d4e95a85870e7812b99f350982d",
@@ -92,9 +62,6 @@ export const appConfig: AppConfig = {
       },
     },
     base: {
-      liquidityBridgeAddress:
-        process.env.NEXT_PUBLIC_LP_ADDRESS_BASE ||
-        "0xB5449eB18eD134368dE025Fa0F96A57F68Efe102",
       availToken:
         process.env.NEXT_PUBLIC_AVAIL_TOKEN_BASE ||
         "0xf50F2B4D58ce2A24b62e480d795A974eD0f77A58",
@@ -109,11 +76,6 @@ export const appConfig: AppConfig = {
           process.env.NEXT_PUBLIC_PAUSER_BASE ||
           "0x0f62A884eDAbD338e92302274e7cE7Cc1D467B74",
       },
-    },
-    avail: {
-      liquidityBridgeAddress:
-        process.env.NEXT_PUBLIC_LP_ADDRESS_AVAIL ||
-        "5Hn8x2fstQmcqLg4C8pEiLWdAJhGaRv8jfYRUrnHeiMALvAX",
     },
   },
 };

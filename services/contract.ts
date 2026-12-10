@@ -1,46 +1,55 @@
-import { readContract } from '@wagmi/core'
-import { config } from '@/config/walletConfig'
-import { appConfig } from '@/config/default'
-import availTokenAbi from '@/constants/abis/availTokenAbi.json'
-import { Chain } from '@/types/common'
-import { parseAmount, parseAvailAmount } from '@/utils/parsers'
-import { ApiPromise } from 'avail-js-sdk'
-import { validAddress } from '@/utils/common'
-import BigNumber from 'bignumber.js'
+import { readContract } from "@wagmi/core";
+import { config } from "@/config/walletConfig";
+import { appConfig } from "@/config/default";
+import availTokenAbi from "@/constants/abis/availTokenAbi.json";
+import { Chain } from "@/types/common";
+import { ApiPromise } from "avail-js-sdk";
+import { validAddress } from "@/utils/common";
+import BigNumber from "bignumber.js";
 
 const contractAddresses = {
   [Chain.ETH]: appConfig.contracts.ethereum.availToken,
-  [Chain.BASE]: appConfig.contracts.base.availToken
-} as const
+  [Chain.BASE]: appConfig.contracts.base.availToken,
+} as const;
 
 const chainIds = {
   [Chain.ETH]: appConfig.networks.ethereum.id,
-  [Chain.BASE]: appConfig.networks.base.id
-} as const
+  [Chain.BASE]: appConfig.networks.base.id,
+} as const;
 
-export async function getTokenBalance(chain: Chain, address: string, api?: ApiPromise) {
+const AVAIL_DECIMALS = 18;
 
-  if(!validAddress(address, chain)) throw new Error("Invalid Recipient on base")
+/**
+ * Spendable AVAIL balance as a full-precision decimal string (not atomic).
+ * Formatting for display is left to the caller.
+ */
+export async function getTokenBalance(
+  chain: Chain,
+  address: string,
+  api?: ApiPromise,
+): Promise<string> {
+  if (!validAddress(address, chain)) {
+    throw new Error(`Invalid ${chain} address`);
+  }
 
   if (chain === Chain.AVAIL) {
-    if (api) {
-        const balance: any = await api.query.system.account(address)
-        const { free, frozen } = balance.data;
-        
-        const freeBalance = new BigNumber(free.toString());
-        const frozenBalance = new BigNumber(frozen.toString());
-        const spendableBalance = freeBalance.minus(frozenBalance);
-        return parseAvailAmount(spendableBalance.toString(), 18);
-      } 
-      throw new Error("API not connected")  
+    if (!api) throw new Error("Avail API not connected");
+    // avail-js-sdk does not ship augmented query types for system.account.
+    const { data } = (await api.query.system.account(address)) as unknown as {
+      data: { free: { toString(): string }; frozen: { toString(): string } };
+    };
+    return new BigNumber(data.free.toString())
+      .minus(data.frozen.toString())
+      .shiftedBy(-AVAIL_DECIMALS)
+      .toFixed();
   }
-  
-  return readContract(config, {
+
+  const balance = await readContract(config, {
     address: contractAddresses[chain] as `0x${string}`,
     abi: availTokenAbi,
     functionName: "balanceOf",
     args: [address],
     chainId: chainIds[chain],
-    }).then(balance => parseAmount(balance as string, 18))
+  });
+  return new BigNumber(String(balance)).shiftedBy(-AVAIL_DECIMALS).toFixed();
 }
-

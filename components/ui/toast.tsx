@@ -28,7 +28,7 @@ const toastVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-[#252831] border-2 border-[#3a3b3cb1] rounded-xl font-thicccboiregular text-lg text-white ",
+        default: "rounded-2xl border border-bridge-border bg-bridge-card p-4 pr-10 text-white",
         destructive:
           "destructive group border-red-500 bg-red-500 text-gray-50 dark:border-red-900 dark:bg-red-900 dark:text-gray-50",
       },
@@ -93,7 +93,7 @@ const ToastTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ToastPrimitives.Title
     ref={ref}
-    className={cn("text-sm font-thicccboisemibold ", className)}
+    className={cn("text-sm font-medium tabular-nums ", className)}
     {...props}
   />
 ))
@@ -105,7 +105,7 @@ const ToastDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ToastPrimitives.Description
     ref={ref}
-    className={cn("text-sm font-thicccboisemibold opacity-70", className)}
+    className={cn("text-sm font-medium tabular-nums opacity-70", className)}
     {...props}
   />
 ))

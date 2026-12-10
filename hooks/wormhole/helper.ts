@@ -12,7 +12,7 @@ export type NttContracts = {
   [key in Chain]?: Ntt.Contracts;
 };
 
-const removeSpaces = (str: String) => str.replace(/\s+/g, '');
+const removeSpaces = (str: string) => str.replace(/\s+/g, '');
 
 export const NTT_CONTRACTS: NttContracts = {
   [removeSpaces(appConfig.networks.ethereum.name)]: {
@@ -34,7 +34,7 @@ export const NTT_CONTRACTS: NttContracts = {
 export function convertToExecutorConfig(nttContracts: NttContracts): NttExecutorRoute.Config {
   const tokenName = "AVAIL";
   const tokens = Object.entries(nttContracts)
-    .filter(([_, contracts]) => contracts !== undefined)
+    .filter(([, contracts]) => contracts !== undefined)
     .map(([chain, contracts]) => {
       const executorToken: NttRoute.TokenConfig = {
         chain: chain as Chain,
@@ -66,64 +66,92 @@ export function capitalizeFirstLetter(val: string) {
 
 export type IAddress = `0x${string}`;
 
-const SUPPORTED_CHAINS = {
-    SEPOLIA: 10002,
-    BASE_SEPOLIA: 10004
-  };
+// Wormhole chain IDs. Mainnet: Ethereum = 2, Base = 30.
+// Testnet: Sepolia = 10002, Base Sepolia = 10004.
+const SUPPORTED_CHAINS =
+  appConfig.config === "mainnet"
+    ? { ETH: 2, BASE: 30 }
+    : { ETH: 10002, BASE: 10004 };
 
   const mapChainIdToEnum = (chainId: number): IChain => {
     switch(chainId) {
-      case SUPPORTED_CHAINS.SEPOLIA:
+      case SUPPORTED_CHAINS.ETH:
         return IChain.ETH;
-      case SUPPORTED_CHAINS.BASE_SEPOLIA:
+      case SUPPORTED_CHAINS.BASE:
         return IChain.BASE;
       default:
         return IChain.ETH;
     }
   };
 
-export const fetchWormholeTransactions = async (isPolling = false, address: IAddress | undefined): Promise<Transaction[]> => {
-    if (!address) {
-        return [];
-    }
+const WORMHOLESCAN_API =
+  appConfig.config === "mainnet"
+    ? "https://api.wormholescan.io"
+    : "https://api.testnet.wormholescan.io";
 
-    try {
-      const response = await fetch(
-        appConfig.config === 'mainnet' ? `https://api.wormholescan.io/api/v1/operations?address=${address}&page=0&pageSize=50&sortOrder=DESC&appId=&exclusiveAppId=&from=&payloadType=&sourceChain=&targetChain=&to=` :
-        `https://api.testnet.wormholescan.io/api/v1/operations?address=${address}&page=0&pageSize=50&sortOrder=DESC&appId=&exclusiveAppId=&from=&payloadType=&sourceChain=&targetChain=&to=`
+const withHexPrefix = (hash: string) =>
+  hash.startsWith("0x") ? hash : `0x${hash}`;
+
+export async function fetchWormholeTransactions(
+  address: IAddress,
+): Promise<Transaction[]> {
+  const response = await fetch(
+    `${WORMHOLESCAN_API}/api/v1/operations?address=${address}&page=0&pageSize=50&sortOrder=DESC`,
+    { signal: AbortSignal.timeout(15_000) },
+  );
+  if (!response.ok) {
+    throw new Error(`Wormholescan responded ${response.status}`);
+  }
+  const data: { operations?: WormholeTransaction[] } = await response.json();
+
+  return (data.operations ?? [])
+    .filter((tx) => {
+      const sourceChainId = tx.sourceChain?.chainId;
+      const destChainId = tx.content?.standarizedProperties?.toChain;
+      const isSupportedRoute =
+        (sourceChainId === SUPPORTED_CHAINS.ETH &&
+          destChainId === SUPPORTED_CHAINS.BASE) ||
+        (sourceChainId === SUPPORTED_CHAINS.BASE &&
+          destChainId === SUPPORTED_CHAINS.ETH);
+      // Skip non-NTT operations on the same route instead of crashing on them.
+      return (
+        isSupportedRoute &&
+        Boolean(tx.content.payload?.parsedPayload?.nttMessage?.trimmedAmount)
       );
-      
-      if (!response.ok) throw new Error('Failed to fetch transactions');
-      
-      const data = await response.json();
+    })
+    .map((tx): Transaction => {
+      const { amount, decimals } =
+        tx.content.payload.parsedPayload.nttMessage.trimmedAmount;
+      return {
+        isWormhole: true,
+        status: tx.targetChain
+          ? TransactionStatus.CLAIMED
+          : TransactionStatus.BRIDGED,
+        sourceChain: mapChainIdToEnum(tx.sourceChain.chainId),
+        destinationChain: mapChainIdToEnum(
+          tx.content.standarizedProperties.toChain,
+        ),
+        amount: new BigNumber(amount)
+          .shiftedBy(18 - Number(decimals))
+          .toFixed(0),
+        depositorAddress: tx.content.standarizedProperties.fromAddress,
+        receiverAddress: tx.content.standarizedProperties.toAddress,
+        sourceTransactionHash: withHexPrefix(
+          tx.sourceChain.transaction.txHash,
+        ) as `0x${string}`,
+        sourceTimestamp: new Date(tx.sourceChain.timestamp).getTime(),
+        destinationTransactionHash: tx.targetChain
+          ? withHexPrefix(tx.targetChain.transaction.txHash)
+          : undefined,
+        destinationTransactionTimestamp: tx.targetChain
+          ? new Date(tx.targetChain.timestamp).getTime()
+          : undefined,
+      };
+    });
+}
 
-     return data.operations
-        .filter((tx: WormholeTransaction) => {
-          const sourceChainId = tx.sourceChain.chainId;
-          const destChainId = tx.content.standarizedProperties.toChain;
-          return (
-            (sourceChainId === SUPPORTED_CHAINS.SEPOLIA && destChainId === SUPPORTED_CHAINS.BASE_SEPOLIA) ||
-            (sourceChainId === SUPPORTED_CHAINS.BASE_SEPOLIA && destChainId === SUPPORTED_CHAINS.SEPOLIA)
-          );
-        })
-        .map((tx: WormholeTransaction) => ({
-          status: tx.targetChain
-            ? TransactionStatus.CLAIMED 
-            : TransactionStatus.BRIDGED,
-          sourceChain: mapChainIdToEnum(tx.sourceChain.chainId),
-          destinationChain: mapChainIdToEnum(tx.content.standarizedProperties.toChain),
-          amount: (new BigNumber(tx.content.payload.parsedPayload.nttMessage.trimmedAmount.amount).dividedBy(new BigNumber(10).pow(tx.content.payload.parsedPayload.nttMessage.trimmedAmount.decimals))).multipliedBy(new BigNumber(10).pow(18)).toFixed(0),
-          depositorAddress: tx.content.standarizedProperties.fromAddress,
-          receiverAddress: tx.content.standarizedProperties.toAddress,
-          sourceTransactionHash: tx.sourceChain.transaction.txHash,
-          sourceTimestamp: new Date(tx.sourceChain.timestamp).getTime(),
-          destinationTransactionHash: `0x${tx.targetChain?.transaction.txHash}`,
-          destinationTransactionTimestamp: tx.targetChain 
-            ? new Date(tx.targetChain.timestamp).getTime() 
-            : undefined
-        })) as Transaction[];
-
-    } catch (err) {
-      throw err;
-    }
-  };
+/** Wormholescan page for a source transaction. */
+export const wormholescanUrl = (txHash: string) =>
+  `https://wormholescan.io/#/tx/${txHash}?network=${
+    appConfig.config === "mainnet" ? "Mainnet" : "Testnet"
+  }`;

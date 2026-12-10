@@ -1,38 +1,39 @@
-/* eslint-disable @next/next/no-img-element */
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { IBM_Plex_Sans } from "next/font/google";
+import { Analytics } from "@vercel/analytics/react";
+import { Toaster } from "@/components/ui/toaster";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 import { Providers } from "./providers";
 import "./globals.css";
-import { Toaster } from "@/components/ui/toaster";
-import NavBar from "@/components/ui/header";
-import { FooterSection } from "@/components/ui/FooterSection/FooterSection";
-import { Footer } from "@/components/ui/Footer/Footer";
-import { Analytics } from "@vercel/analytics/react";
-import { SupportButton } from "@/components/ui/SupportButton/SupportButton";
 
+const sans = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: "variable",
+  variable: "--font-sans",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "Avail | Bridge",
-  description: "Official Avail Bridge between Avail and other chains",
+  title: "Avail Bridge",
+  description: "Bridge AVAIL between Avail, Ethereum and Base.",
 };
 
-export default async function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = {
+  themeColor: "#060708",
+};
 
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body>
-      <Analytics/>
-        <Providers>  
-          <NavBar/>
-            {children}
-           <Toaster />
-          <FooterSection title={"Accelerating the unification of web3"} description={"DA Mainnet is now live!"}/>
-          <Footer />
-          <SupportButton />
-          </Providers>
+    <html lang="en" className={sans.variable}>
+      <body className="flex min-h-dvh flex-col bg-bridge-bg font-sans text-white antialiased">
+        <Providers>
+          <SiteHeader />
+          {children}
+          <SiteFooter />
+          <Toaster />
+        </Providers>
+        <Analytics />
       </body>
     </html>
   );
