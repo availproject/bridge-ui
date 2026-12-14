@@ -69,24 +69,9 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const apiKey = process.env.COINGECKO_API_KEY;
-  if (!apiKey) {
-    console.error("Missing COINGECKO_API_KEY");
-    return NextResponse.json(
-      { error: "Token price provider is not configured" },
-      { status: 500 },
-    );
-  }
-
   const query = new URLSearchParams({ ids: coins, vs_currencies: fiats });
   try {
-    const response = await fetch(
-      `https://pro-api.coingecko.com/api/v3/simple/price?${query}`,
-      {
-        headers: { "X-CG-Pro-API-Key": apiKey },
-        next: { revalidate: 60 },
-      },
-    );
+    const { response, source } = await fetchCoinGecko(query);
 
     if (response.status === 429) {
       return NextResponse.json(
@@ -98,7 +83,9 @@ export async function GET(req: NextRequest) {
       );
     }
     if (!response.ok) {
-      throw new Error(`CoinGecko returned HTTP ${response.status}`);
+      // Include CoinGecko's own message (e.g. a bad key) in the log.
+      const detail = await response.text().catch(() => "");
+      throw new Error(`CoinGecko returned HTTP ${response.status}: ${detail.slice(0, 200)}`);
     }
 
     const price: unknown = await response.json();
@@ -106,10 +93,7 @@ export async function GET(req: NextRequest) {
       throw new Error("CoinGecko returned invalid price data");
     }
 
-    return NextResponse.json(
-      { price },
-      { headers: { "X-Price-Source": "coingecko" } },
-    );
+    return NextResponse.json({ price }, { headers: { "X-Price-Source": source } });
   } catch (error) {
     console.error("Error fetching token price", error);
     return NextResponse.json(
@@ -117,4 +101,35 @@ export async function GET(req: NextRequest) {
       { status: 502 },
     );
   }
+}
+
+/**
+ * CoinGecko Pro with COINGECKO_API_KEY, falling back to the free public API
+ * when the key is missing or rejected. A revoked key used to turn every
+ * DefiLlama miss into a 502.
+ */
+async function fetchCoinGecko(query: URLSearchParams) {
+  const init = { signal: AbortSignal.timeout(5000), next: { revalidate: 60 } };
+  const apiKey = process.env.COINGECKO_API_KEY;
+
+  if (apiKey) {
+    const response = await fetch(
+      `https://pro-api.coingecko.com/api/v3/simple/price?${query}`,
+      { ...init, headers: { "x-cg-pro-api-key": apiKey } },
+    );
+    if (response.status !== 401 && response.status !== 403) {
+      return { response, source: "coingecko" };
+    }
+    console.error(
+      `COINGECKO_API_KEY rejected (HTTP ${response.status}); using the public API`,
+    );
+  } else {
+    console.error("Missing COINGECKO_API_KEY; using the public API");
+  }
+
+  const response = await fetch(
+    `https://api.coingecko.com/api/v3/simple/price?${query}`,
+    init,
+  );
+  return { response, source: "coingecko-public" };
 }
