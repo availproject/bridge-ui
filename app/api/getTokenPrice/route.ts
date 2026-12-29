@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
 const availPriceId = "coingecko:avail";
 
@@ -40,33 +40,25 @@ async function fetchAvailUsdPrice() {
   return quote.price;
 }
 
-export async function GET(req: NextRequest) {
-  const { searchParams } = req.nextUrl;
-  const coins = searchParams.get("coins");
-  const fiats = searchParams.get("fiats");
-
-  if (!coins || !fiats) {
+/**
+ * Public and unauthenticated, so it takes no input: it only ever returns
+ * AVAIL/USD. Never forward request parameters to CoinGecko, which is called
+ * with our paid key.
+ */
+export async function GET() {
+  try {
+    const usd = await fetchAvailUsdPrice();
     return NextResponse.json(
-      { error: "coins and fiats are required" },
-      { status: 400 },
-    );
-  }
-
-  if (coins === "avail" && fiats === "usd") {
-    try {
-      const usd = await fetchAvailUsdPrice();
-      return NextResponse.json(
-        { price: { avail: { usd } } },
-        {
-          headers: {
-            "X-Price-Source": "defillama",
-            "Cache-Control": "public, max-age=0, s-maxage=60",
-          },
+      { price: { avail: { usd } } },
+      {
+        headers: {
+          "X-Price-Source": "defillama",
+          "Cache-Control": "public, max-age=0, s-maxage=60",
         },
-      );
-    } catch (error) {
-      console.warn("DefiLlama AVAIL/USD price unavailable", error);
-    }
+      },
+    );
+  } catch (error) {
+    console.warn("DefiLlama AVAIL/USD price unavailable", error);
   }
 
   const apiKey = process.env.COINGECKO_API_KEY;
@@ -78,10 +70,9 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const query = new URLSearchParams({ ids: coins, vs_currencies: fiats });
   try {
     const response = await fetch(
-      `https://pro-api.coingecko.com/api/v3/simple/price?${query}`,
+      "https://pro-api.coingecko.com/api/v3/simple/price?ids=avail&vs_currencies=usd",
       {
         headers: { "X-CG-Pro-API-Key": apiKey },
         next: { revalidate: 60 },

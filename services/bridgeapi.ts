@@ -54,16 +54,9 @@ export async function getAccountStorageProofs(
   return (await response.json()) as AccountStorageProof;
 }
 
-export async function fetchTokenPrice({
-  coin,
-  fiat,
-}: {
-  coin: string;
-  fiat: string;
-}): Promise<number> {
-  const response = await fetch(
-    `/api/getTokenPrice?coins=${coin}&fiats=${fiat}`,
-  );
+/** AVAIL price in USD. */
+export async function fetchTokenPrice(): Promise<number> {
+  const response = await fetch("/api/getTokenPrice");
   if (!response.ok) {
     const errorData = await response.json();
     throw new Error(
@@ -73,5 +66,5 @@ export async function fetchTokenPrice({
     );
   }
   const data = await response.json();
-  return Number(data.price[coin][fiat]);
+  return Number(data.price.avail.usd);
 }
